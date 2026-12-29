@@ -12,6 +12,7 @@ class Plugin
         Admin::class,
         Frontend::class,
         Notifications::class,
+        Cli::class,
     ];
 
     public const FILTER_MODULES = 'wp_review_comments_modules';

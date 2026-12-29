@@ -7,3 +7,4 @@ parameters:
         - wp-review-comments.php
     scanFiles:
         - tests/phpstan/stubs.php
+        - vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php

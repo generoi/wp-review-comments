@@ -112,6 +112,17 @@ claude mcp add --transport http review-mysite https://example.com/wp-json/review
 
 Every thread has a `link` that opens the page scrolled to the comment, and a `screenshot` URL.
 
+### WP-CLI
+
+The same calls without MCP, for example from a site's checkout over SSH. Replies and notes are signed "Claude", as over MCP.
+
+```bash
+wp review-comments list [--status=open,in_progress|all] [--page=/kontakt] [--format=table|json|csv|yaml|ids|count]
+wp review-comments get <id>
+wp review-comments reply <id> "<text>"
+wp review-comments set-status resolved <id>... [--note="Fixed, live now."]
+```
+
 ### Skill
 
 [`skills/review-comments/SKILL.md`](skills/review-comments/SKILL.md) is a Claude skill with the workflows below. Copy it to `~/.claude/skills/review-comments/` (or a project's `.claude/skills/`).
