@@ -11,6 +11,7 @@
  */
 
 use GeneroWP\ReviewComments\Notifications;
+use GeneroWP\ReviewComments\Questions;
 use GeneroWP\ReviewComments\Session;
 use GeneroWP\ReviewComments\Store;
 
@@ -191,6 +192,40 @@ try {
     $check('status change', Store::setStatus($id, 'in_progress') === true);
     $check('bad status refused', is_wp_error(Store::setStatus($id, 'done')));
     $check('status on a reply refused', is_wp_error(Store::setStatus($reply, 'open')));
+
+    WP_CLI::log('Questions');
+    wp_set_current_user($editorId);
+    $sentBefore = count($sent);
+    $block = fn (string $anchor, string $text) => '<!-- wp:group {"metadata":{"reviewQuestion":true}} --><div class="wp-block-group" id="'.$anchor.'"><!-- wp:heading --><h2 class="wp-block-heading">'.$text.'</h2><!-- /wp:heading --></div><!-- /wp:group -->';
+    $page = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Smoke questions', 'post_content' => $block('q1', 'Red &amp; blue?').$block('q2', 'How many?')]);
+    $created[] = $page;
+    $questions = function () use ($page, &$created) {
+        $found = [];
+        foreach (Store::queryThreads(['post_id' => $page]) as $thread) {
+            $created[] = $thread->ID;
+            $found[get_post_meta($thread->ID, Questions::META, true)] = $thread;
+        }
+
+        return $found;
+    };
+    $status = fn (int $thread) => get_post_meta($thread, '_wprc_status', true);
+    $save = fn (string $content) => wp_update_post(['ID' => $page, 'post_content' => wp_slash($content)]);
+    $q = $questions();
+    $check('a thread for each question', count($q) === 2 && $q['q1']->post_content === 'Red & blue?');
+    $check('new questions are not notified', count($sent) === $sentBefore);
+    $save($block('q1', 'Red or blue?').$block('q2', 'How many?'));
+    $check('saving again keeps the thread and updates its text', count($questions()) === 2 && get_post($q['q1']->ID)->post_content === 'Red or blue?');
+    Store::createComment(['parent' => $q['q1']->ID, 'text' => 'A team note', 'author_type' => 'user']);
+    $check('a team reply leaves it open', $status($q['q1']->ID) === 'open');
+    $answer = Store::createComment(['parent' => $q['q2']->ID, 'text' => 'Two', 'author_name' => 'G', 'author_type' => 'guest']);
+    $check('a guest reply answers it', $status($q['q2']->ID) === 'answered');
+    Store::deleteComment($answer);
+    $check('deleting the answer opens it again', $status($q['q2']->ID) === 'open');
+    $created[] = $answer;
+    $save('');
+    $check('removed: resolved with replies, trashed without', $status($q['q1']->ID) === 'resolved' && get_post_status($q['q2']->ID) === 'trash');
+    $save($block('q2', 'How many?'));
+    $check('put back: the same thread returns', get_post_status($q['q2']->ID) === 'publish');
 
     WP_CLI::log('Screenshots');
     if (function_exists('imagecreatetruecolor')) {

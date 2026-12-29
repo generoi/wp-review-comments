@@ -4,6 +4,7 @@ Click-to-comment website review for WordPress. Clients and the team pin comments
 
 - **Comment on anything.** Open the panel with the "Review" button, press "+ Comment" (or <kbd>C</kbd> anywhere), click an element, write. While picking, a bar at the top of the panel says what to do, with Cancel and "Comment on the whole page"; <kbd>Esc</kbd> cancels. On phones the panel steps aside and a small hint at the bottom does the same. Pins stay on the element and follow it on scroll and resize.
 - **General comments.** For feedback about the whole page rather than one element: "Comment on the whole page" while picking, or "General comment" in the panel's ⋯ menu.
+- **Questions on the page.** Insert a "Review question" (a Group block), or turn on "Ask reviewers for an answer" for any Group. Publishing or updating the page opens a thread pinned to it, so reviewers see how many are left. A guest's reply marks it "Answered": done for the guests, still to do for the team until it is resolved. Taking a question off the page removes its thread, or resolves it if someone has replied. Its thread belongs to the block's HTML anchor, so leave that alone once there are answers.
 - **A panel to scan and finish threads.** "This page" lists each thread with its pin number (in its status colour), author, time, where on the page it is (nearest heading, text or block), two lines of text, status, screen size and replies. Hovering a thread lifts its pin and outlines its element; hovering a pin lights up its thread. Click one for the full thread: screenshot, context, replies, a reply box, "Copy link", and for editors a status menu and "Reply and resolve". Status filters ("To do", the default, for open and in progress; "Resolved"; "All") and screen size filters (a dot marks your current size) sit above the list. Closed, the panel leaves one "Review, N open" button.
 - **The whole site at a glance.** "Whole site" shows open, in-progress and resolved totals with a bar, and every page with threads, most to do first, with its last activity. Click a page to go there with the panel open.
 - **Menus and dropdowns too.** Open the menu first, press <kbd>C</kbd>, hover the item and press <kbd>Enter</kbd>. Clicking the overlay never counts as a click outside the menu.
@@ -107,7 +108,7 @@ claude mcp add --transport http review-mysite https://example.com/wp-json/review
 | `review-comments-list-threads` | Threads with replies and location. Filter by `status`, `url`, `post_id`, `device`. Defaults to open and in progress. |
 | `review-comments-get-thread` | One thread. |
 | `review-comments-reply` | Reply in a thread, signed "Claude". Reviewers see it on the site. |
-| `review-comments-set-status` | `open`, `in_progress`, `resolved`, `wontfix`, with an optional note. |
+| `review-comments-set-status` | `open`, `in_progress`, `answered`, `resolved`, `wontfix`, with an optional note. |
 | `review-comments-list-rounds` | Review rounds and whether they are active. Never returns tokens. |
 
 Every thread has a `link` that opens the page scrolled to the comment, and a `screenshot` URL.
@@ -117,7 +118,7 @@ Every thread has a `link` that opens the page scrolled to the comment, and a `sc
 The same calls without MCP, for example from a site's checkout over SSH. Replies and notes are signed "Claude", as over MCP.
 
 ```bash
-wp review-comments list [--status=open,in_progress|all] [--page=/kontakt] [--format=table|json|csv|yaml|ids|count]
+wp review-comments list [--status=open,in_progress,answered|all] [--page=/kontakt] [--format=table|json|csv|yaml|ids|count]
 wp review-comments get <id>
 wp review-comments reply <id> "<text>"
 wp review-comments set-status resolved <id>... [--note="Fixed, live now."]
