@@ -66,7 +66,7 @@ class Abilities implements Module
 
         wp_register_ability(self::CATEGORY.'/list-threads', [
             'label' => __('List review threads', 'wp-review-comments'),
-            'description' => 'Review threads with their replies and where on the site they are anchored. Defaults to unresolved threads (open, in_progress, answered). Answered: a guest has replied to a question on the page, and the team has not acted on it yet.',
+            'description' => 'Review threads with their replies and where on the site they are anchored. Defaults to unresolved threads (open, in_progress, answered). Answered: someone has answered a question on the page, and the team has not acted on it yet.',
             'category' => self::CATEGORY,
             'input_schema' => [
                 'type' => 'object',

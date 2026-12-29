@@ -217,6 +217,11 @@ try {
     $check('saving again keeps the thread and updates its text', count($questions()) === 2 && get_post($q['q1']->ID)->post_content === 'Red or blue?');
     Store::createComment(['parent' => $q['q1']->ID, 'text' => 'A team note', 'author_type' => 'user']);
     $check('a team reply leaves it open', $status($q['q1']->ID) === 'open');
+    $teamAnswer = Store::createComment(['parent' => $q['q2']->ID, 'text' => 'Two, says the team', 'author_type' => 'user', 'answer' => true]);
+    $created[] = $teamAnswer;
+    $check('a team answer answers it', $status($q['q2']->ID) === 'answered');
+    Store::deleteComment($teamAnswer);
+    $check('deleting the team answer opens it again', $status($q['q2']->ID) === 'open');
     $answer = Store::createComment(['parent' => $q['q2']->ID, 'text' => 'Two', 'author_name' => 'G', 'author_type' => 'guest']);
     $check('a guest reply answers it', $status($q['q2']->ID) === 'answered');
     Store::deleteComment($answer);
