@@ -247,7 +247,7 @@ class Rest implements Module
             return $limited;
         }
         $data['user_agent'] = $request->get_header('user_agent');
-        unset($data['status']);
+        unset($data['status'], $data['question']);
 
         $id = Store::createComment($data);
         if (is_wp_error($id)) {

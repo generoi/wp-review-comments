@@ -66,12 +66,12 @@ class Abilities implements Module
 
         wp_register_ability(self::CATEGORY.'/list-threads', [
             'label' => __('List review threads', 'wp-review-comments'),
-            'description' => 'Review threads with their replies and where on the site they are anchored. Defaults to unresolved threads (open, in_progress).',
+            'description' => 'Review threads with their replies and where on the site they are anchored. Defaults to unresolved threads (open, in_progress, answered). Answered: a guest has replied to a question on the page, and the team has not acted on it yet.',
             'category' => self::CATEGORY,
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
-                    'status' => ['type' => 'array', 'items' => $statusSchema, 'description' => 'Statuses to include. Default: open, in_progress.'],
+                    'status' => ['type' => 'array', 'items' => $statusSchema, 'description' => 'Statuses to include. Default: open, in_progress, answered.'],
                     'url' => ['type' => 'string', 'description' => 'Only threads on this page path, e.g. /tuote/example.'],
                     'post_id' => ['type' => 'integer', 'description' => 'Only threads on this post ID.'],
                     'device' => ['type' => 'string', 'enum' => ['mobile', 'tablet', 'desktop'], 'description' => 'Only threads written at this screen size.'],
@@ -119,7 +119,7 @@ class Abilities implements Module
 
         wp_register_ability(self::CATEGORY.'/set-status', [
             'label' => __('Set review thread status', 'wp-review-comments'),
-            'description' => 'Change a thread status: open, in_progress, resolved or wontfix. Optionally add a note as a reply in the same call.',
+            'description' => 'Change a thread status: open, in_progress, answered, resolved or wontfix. Optionally add a note as a reply in the same call.',
             'category' => self::CATEGORY,
             'input_schema' => [
                 'type' => 'object',
@@ -184,7 +184,7 @@ class Abilities implements Module
     {
         $input = (array) $input;
         $threads = Store::queryThreads([
-            'status' => $input['status'] ?? ['open', 'in_progress'],
+            'status' => $input['status'] ?? ['open', 'in_progress', 'answered'],
             'url' => $input['url'] ?? '',
             'post_id' => $input['post_id'] ?? 0,
             // The device filter runs on formatted threads, so fetch everything first.

@@ -13,7 +13,7 @@
   if (!C || window.wprcLoaded) return;
   window.wprcLoaded = true;
 
-  const STATUS_LABELS = { open: 'Open', in_progress: 'In progress', resolved: 'Resolved', wontfix: "Won't fix" };
+  const STATUS_LABELS = { open: 'Open', in_progress: 'In progress', answered: 'Answered', resolved: 'Resolved', wontfix: "Won't fix" };
   const DONE = ['resolved', 'wontfix'];
   const POLL_MS = 20000;
   // Keep in sync with Store::IGNORED_PARAMS.
@@ -289,7 +289,8 @@
     showToast.timer = setTimeout(() => { toast.hidden = true; }, 5000);
   }
 
-  const isTodo = (thread) => !DONE.includes(thread.status);
+  // An answered question is done for the guest who answered, not for the team.
+  const isTodo = (thread) => !DONE.includes(thread.status) && (thread.status !== 'answered' || state.me.is_editor);
   const matchesStatus = (thread) => state.statusFilter === 'all' || (state.statusFilter === 'done' ? !isTodo(thread) : isTodo(thread));
   const matchesSize = (thread) => !state.sizeFilter || !thread.device || thread.device === state.sizeFilter;
 
@@ -328,6 +329,7 @@
   /** Where on the page a thread is, from the heading, snippet and block it stored. */
   function whereLabel(thread) {
     if (isPageComment(thread)) return 'Whole page';
+    if (thread.question) return 'Question';
     const snippet = thread.snippet && !thread.snippet.startsWith('<') ? thread.snippet : '';
     const heading = thread.heading || '';
     if (heading && snippet.startsWith(heading)) return 'Heading: ' + cut(heading, 60);
@@ -393,7 +395,7 @@
   }
 
   function numbered() {
-    return [...state.threads].sort((a, b) => a.created.localeCompare(b.created)).map((t, i) => ({ ...t, n: i + 1 }));
+    return [...state.threads].sort((a, b) => a.created.localeCompare(b.created) || a.id - b.id).map((t, i) => ({ ...t, n: i + 1 }));
   }
 
   function renderPins() {
@@ -584,7 +586,7 @@
     return h('div', { class: 'filters' },
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Status' },
         status('todo', 'To do', sized.filter(isTodo).length),
-        status('done', 'Resolved', sized.filter((t) => !isTodo(t)).length),
+        status('done', state.me.is_editor ? 'Resolved' : 'Done', sized.filter((t) => !isTodo(t)).length),
         status('all', 'All', sized.length)),
       h('span', { class: 'sep', 'aria-hidden': 'true' }),
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Screen size' },
@@ -666,20 +668,23 @@
     else state.site[index] = { ...state.site[index], status: thread.status, text: thread.text, activity: summary.activity };
   }
 
+  const pageTodo = (page) => page.open + page.in_progress + (state.me.is_editor ? page.answered : 0);
+
   /** Threads grouped by page, most to do first. */
   function sitePages(all) {
     const pages = new Map();
     for (const t of all) {
-      const page = pages.get(t.url) || { url: t.url, title: '', open: 0, in_progress: 0, done: 0, activity: '' };
+      const page = pages.get(t.url) || { url: t.url, title: '', open: 0, in_progress: 0, answered: 0, done: 0, activity: '' };
       page.title ||= t.page_title;
       if (t.status === 'open') page.open++;
       else if (t.status === 'in_progress') page.in_progress++;
+      else if (t.status === 'answered') page.answered++;
       else page.done++;
       const at = t.activity || t.created;
       if (at > page.activity) page.activity = at;
       pages.set(t.url, page);
     }
-    return [...pages.values()].sort((a, b) => (b.open + b.in_progress) - (a.open + a.in_progress) || b.activity.localeCompare(a.activity));
+    return [...pages.values()].sort((a, b) => pageTodo(b) - pageTodo(a) || b.activity.localeCompare(a.activity));
   }
 
   function renderSite() {
@@ -688,15 +693,15 @@
       return h('div', { class: 'empty' }, h('b', {}, 'No comments on the site yet.'), h('span', {}, 'Comments from every page show up here.'));
     }
     const pages = sitePages(state.site);
-    const total = pages.reduce((sum, p) => ({ open: sum.open + p.open, in_progress: sum.in_progress + p.in_progress, done: sum.done + p.done }), { open: 0, in_progress: 0, done: 0 });
-    const todo = total.open + total.in_progress;
+    const total = pages.reduce((sum, p) => ({ open: sum.open + p.open, in_progress: sum.in_progress + p.in_progress, answered: sum.answered + p.answered, done: sum.done + p.done }), { open: 0, in_progress: 0, answered: 0, done: 0 });
+    const todo = pageTodo(total);
     const stat = (n, label) => h('span', {}, h('b', {}, String(n)), label);
     const segment = (n, status) => (n ? h('i', { class: 'status-' + status, style: 'flex:' + n }) : null);
     return [
       h('div', { class: 'sum' },
-        h('div', { class: 'sum-n' }, stat(total.open, 'open'), stat(total.in_progress, 'in progress'), stat(total.done, 'resolved')),
-        h('div', { class: 'bar', role: 'img', 'aria-label': total.open + ' open, ' + total.in_progress + ' in progress, ' + total.done + ' resolved' },
-          segment(total.open, 'open'), segment(total.in_progress, 'in_progress'), segment(total.done, 'resolved')),
+        h('div', { class: 'sum-n' }, stat(total.open, 'open'), stat(total.in_progress, 'in progress'), total.answered ? stat(total.answered, 'answered') : null, stat(total.done, 'resolved')),
+        h('div', { class: 'bar', role: 'img', 'aria-label': total.open + ' open, ' + total.in_progress + ' in progress, ' + total.answered + ' answered, ' + total.done + ' resolved' },
+          segment(total.open, 'open'), segment(total.in_progress, 'in_progress'), segment(total.answered, 'answered'), segment(total.done, 'resolved')),
         todo
           ? h('button', { type: 'button', class: 'primary go', 'data-key': 'go', title: 'One comment at a time, with ← and →', onclick: startWalkthrough }, 'Go through ' + todo + ' to do, page by page →')
           : h('p', { class: 'note' }, 'Nothing left to do on the site.'),
@@ -725,6 +730,7 @@
       h('span', { class: 'pr-counts' },
         pill(page.open, 'open', 'open'),
         pill(page.in_progress, 'in_progress', 'in progress'),
+        pill(page.answered, 'answered', 'answered'),
         page.done ? h('span', { class: 'pr-done', title: page.done + ' resolved' }, page.done + ' ✓', h('span', { class: 'sr' }, ' resolved')) : null,
       ),
     );
@@ -831,25 +837,26 @@
   function renderReplyBox(thread, walking) {
     const askName = !state.me.name && !store.get('name');
     const editor = state.me.is_editor;
+    const reply = thread.question && !editor ? 'Answer' : 'Reply';
     const button = (label, cls, then, key) => h('button', { type: 'button', class: cls, 'data-key': key, onclick: (e) => replyAction(thread.id, e.target.form, then) }, label);
     return h('form', { class: 'reply-box', onsubmit: (e) => { e.preventDefault(); replyAction(thread.id, e.target, 'reply'); } },
-      h('label', { class: 'c-meta', for: 'wprc-reply' }, askName ? 'Reply' : 'Reply as ' + whoAmI()),
+      h('label', { class: 'c-meta', for: 'wprc-reply' }, askName ? reply : reply + ' as ' + whoAmI()),
       askName ? guestNameFields(true) : null,
       h('textarea', {
-        id: 'wprc-reply', rows: 2, placeholder: 'Reply…', 'aria-label': 'Reply', value: state.drafts[thread.id] || '',
+        id: 'wprc-reply', rows: 2, placeholder: reply + '…', 'aria-label': reply, value: state.drafts[thread.id] || '',
         oninput: (e) => { state.drafts[thread.id] = e.target.value; },
         onkeydown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.target.form.requestSubmit(); },
       }),
       h('div', { class: 'row' }, walking
         ? [
           h('button', { type: 'button', class: 'ghost', 'data-key': 'skip', title: 'Next (→)', onclick: () => stepWalk(1) }, 'Skip'),
-          h('button', { type: 'submit', class: editor ? 'ghost' : 'primary', 'data-key': 'reply' }, 'Reply'),
+          h('button', { type: 'submit', class: editor ? 'ghost' : 'primary', 'data-key': 'reply' }, reply),
           editor ? button('Resolve and next', 'ok', 'resolve-next', 'resolve-next') : null,
         ]
         : [
           h('button', { type: 'button', class: 'ghost', 'data-key': 'copy', onclick: () => copyLink(thread) }, 'Copy link'),
           editor && isTodo(thread) ? button('Reply and resolve', 'ok', 'resolve', 'resolve') : null,
-          h('button', { type: 'submit', class: 'primary', 'data-key': 'reply' }, 'Reply'),
+          h('button', { type: 'submit', class: 'primary', 'data-key': 'reply' }, reply),
         ]),
     );
   }
@@ -1278,7 +1285,7 @@
       const order = new Map(sitePages(all).map((page, i) => [page.url, page.url === pageUrl() ? -1 : i]));
       const items = all
         .filter(isTodo)
-        .sort((a, b) => order.get(a.url) - order.get(b.url) || a.created.localeCompare(b.created))
+        .sort((a, b) => order.get(a.url) - order.get(b.url) || a.created.localeCompare(b.created) || a.id - b.id)
         .map((t) => ({ id: t.id, url: t.url, title: shortTitle(t.page_title) }));
       if (!items.length) { showToast('Nothing left to do on the site.'); return; }
       state.walk = { items, index: 0 };
@@ -1539,7 +1546,7 @@
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
         --ink: #1e1e1e; --muted: #6b6b73; --line: #e3e3e8; --soft: #f5f5f7;
         --accent: #3858e9; --accent-soft: #eef1fd;
-        --open: #3858e9; --open-bg: #eef1fd; --prog: #b26200; --prog-bg: #fff3e0; --done: #1f7a3d; --done-bg: #e6f5ea; --wontfix: #6b6b73; --wontfix-bg: #f0f0f2;
+        --open: #3858e9; --open-bg: #eef1fd; --prog: #b26200; --prog-bg: #fff3e0; --answered: #7a3fc4; --answered-bg: #f4ecfc; --done: #1f7a3d; --done-bg: #e6f5ea; --wontfix: #6b6b73; --wontfix-bg: #f0f0f2;
       }
       * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
       [hidden] { display: none !important; }
@@ -1556,6 +1563,7 @@
       .pin.active { box-shadow: 0 0 0 3px var(--ink), 0 2px 8px rgba(0,0,0,.3); }
       .pin.other-device { opacity: .55; border-style: dashed; }
       .pin.status-in_progress, .num.status-in_progress, .bar .status-in_progress { background: var(--prog); }
+      .pin.status-answered, .num.status-answered, .bar .status-answered { background: var(--answered); }
       .pin.status-resolved, .num.status-resolved, .bar .status-resolved { background: var(--done); }
       .pin.status-wontfix, .num.status-wontfix { background: var(--wontfix); }
       .bar .status-open { background: var(--open); }
@@ -1628,6 +1636,7 @@
       .st { border-radius: 999px; padding: 0 7px; font-size: 11.5px; font-weight: 700; line-height: 18px; white-space: nowrap; }
       .st-open { background: var(--open-bg); color: var(--open); }
       .st-in_progress { background: var(--prog-bg); color: var(--prog); }
+      .st-answered { background: var(--answered-bg); color: var(--answered); }
       .st-resolved { background: var(--done-bg); color: var(--done); }
       .st-wontfix { background: var(--wontfix-bg); color: var(--wontfix); }
 

@@ -11,6 +11,7 @@ class Plugin
         Abilities::class,
         Admin::class,
         Frontend::class,
+        Questions::class,
         Notifications::class,
         Cli::class,
     ];

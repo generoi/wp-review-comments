@@ -52,6 +52,10 @@ class Notifications implements Module
         if (! $post || ! $root) {
             return;
         }
+        // Saving a page can open many questions at once; only answers are news.
+        if (! $isReply && get_post_meta($id, Questions::META, true)) {
+            return;
+        }
         $thread = Store::formatThread($root, true);
         $comment = Store::formatComment($post, true);
         $settings = self::settings();
