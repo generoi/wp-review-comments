@@ -837,9 +837,12 @@
   function renderReplyBox(thread, walking) {
     const askName = !state.me.name && !store.get('name');
     const editor = state.me.is_editor;
-    const reply = thread.question && !editor ? 'Answer' : 'Reply';
+    // While a question is open, the team can also reply without answering it.
+    const asking = thread.question && editor && thread.status === 'open';
+    const reply = asking || (thread.question && !editor) ? 'Answer' : 'Reply';
+    const submit = asking ? 'answer' : 'reply';
     const button = (label, cls, then, key) => h('button', { type: 'button', class: cls, 'data-key': key, onclick: (e) => replyAction(thread.id, e.target.form, then) }, label);
-    return h('form', { class: 'reply-box', onsubmit: (e) => { e.preventDefault(); replyAction(thread.id, e.target, 'reply'); } },
+    return h('form', { class: 'reply-box', onsubmit: (e) => { e.preventDefault(); replyAction(thread.id, e.target, submit); } },
       h('label', { class: 'c-meta', for: 'wprc-reply' }, askName ? reply : reply + ' as ' + whoAmI()),
       askName ? guestNameFields(true) : null,
       h('textarea', {
@@ -850,12 +853,14 @@
       h('div', { class: 'row' }, walking
         ? [
           h('button', { type: 'button', class: 'ghost', 'data-key': 'skip', title: 'Next (→)', onclick: () => stepWalk(1) }, 'Skip'),
-          h('button', { type: 'submit', class: editor ? 'ghost' : 'primary', 'data-key': 'reply' }, reply),
-          editor ? button('Resolve and next', 'ok', 'resolve-next', 'resolve-next') : null,
+          asking ? button('Reply', 'ghost', 'reply', 'only-reply') : null,
+          h('button', { type: 'submit', class: editor && !asking ? 'ghost' : 'primary', 'data-key': 'reply' }, reply),
+          editor && !asking ? button('Resolve and next', 'ok', 'resolve-next', 'resolve-next') : null,
         ]
         : [
           h('button', { type: 'button', class: 'ghost', 'data-key': 'copy', onclick: () => copyLink(thread) }, 'Copy link'),
-          editor && isTodo(thread) ? button('Reply and resolve', 'ok', 'resolve', 'resolve') : null,
+          asking ? button('Reply', 'ghost', 'reply', 'only-reply') : null,
+          editor && !asking && isTodo(thread) ? button('Reply and resolve', 'ok', 'resolve', 'resolve') : null,
           h('button', { type: 'submit', class: 'primary', 'data-key': 'reply' }, reply),
         ]),
     );
@@ -1038,26 +1043,28 @@
   /**
    * Send what is in the reply box, then:
    * - 'reply': nothing more (an empty box sends nothing);
+   * - 'answer': the same, and the question is answered;
    * - 'resolve': resolve the thread, with or without a reply;
    * - 'resolve-next': resolve it and go on to the next one.
    */
   function replyAction(id, form, then) {
     const textarea = form.querySelector('textarea');
     const text = textarea.value.trim();
-    if (!text && then === 'reply') { textarea.focus(); return; }
+    const sends = then === 'reply' || then === 'answer';
+    if (!text && sends) { textarea.focus(); return; }
     return busy(form, async () => {
       try {
         if (text) {
           const thread = await api('/comments', {
             method: 'POST',
-            body: JSON.stringify({ parent: id, text, ...guestFields(form) }),
+            body: JSON.stringify({ parent: id, text, answer: then === 'answer', ...guestFields(form) }),
           });
           delete state.drafts[id];
           textarea.value = '';
           textarea.blur();
           upsert(thread);
         }
-        if (then !== 'reply') {
+        if (!sends) {
           upsert(await api('/comments/' + id + '/status', { method: 'POST', body: JSON.stringify({ status: 'resolved' }) }));
         }
         if (then === 'resolve-next') stepWalk(1);

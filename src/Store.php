@@ -255,7 +255,7 @@ class Store implements Module
             }
         }
         self::setMeta($parent ?: $id, '_wprc_activity', time());
-        if ($parent && $scalar('author_type') === 'guest') {
+        if ($parent && ($scalar('author_type') === 'guest' || ! empty($data['answer']))) {
             self::moveQuestion($parent, 'open', 'answered');
         }
 
@@ -264,7 +264,7 @@ class Store implements Module
         return $id;
     }
 
-    /** A question is answered by a guest's reply, and open again when that is deleted. */
+    /** A question is answered by a guest's reply or the team's "Answer", and open again when the last reply is deleted. */
     private static function moveQuestion(int $id, string $from, string $to): void
     {
         if (get_post_meta($id, Questions::META, true) && get_post_meta($id, '_wprc_status', true) === $from) {

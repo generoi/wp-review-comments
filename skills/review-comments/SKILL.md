@@ -17,7 +17,7 @@ Clients and the team pin comments on a WordPress site with the wp-review-comment
 - `device` and `viewport`: the screen size the comment was written at. A mobile comment usually needs a mobile-only fix.
 - `screenshot`: an image of what the reviewer saw, with the element outlined. Look at it when the text is vague.
 - `link`: opens the page scrolled to the comment.
-- `status`: `open`, `in_progress`, `answered`, `resolved`, `wontfix`. `answered`: a guest has replied to a question written on the page (`question` is true), and the team has not acted on it yet.
+- `status`: `open`, `in_progress`, `answered`, `resolved`, `wontfix`. `answered`: someone has answered a question written on the page (`question` is true), and the team has not acted on it yet.
 
 ## Workflows
 
