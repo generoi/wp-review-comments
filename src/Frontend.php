@@ -3,39 +3,18 @@
 namespace GeneroWP\ReviewComments;
 
 /**
- * A tiny loader on every page. Pages are usually served from a page cache, so
+ * A tiny gate on every page. Pages are usually served from a page cache, so
  * it decides in the browser whether to load the overlay: for a review link
  * (?review=), an active guest session (flag cookie), a comment link
  * (#wprc-<id>), an ongoing walkthrough, or an editor (logged-in pages bypass
- * the cache).
- *
- * The overlay's URL comes from the uncached /boot endpoint rather than the
- * page, so a page cached before a plugin update still loads the new overlay.
+ * the cache). Only then does it load assets/loader.js, which fetches the rest;
+ * every other visitor gets these few hundred bytes and nothing else.
  */
 class Frontend implements Module
 {
     /** Decides in the browser whether to load the overlay; see the class comment. */
-    private const LOADER = <<<'JS'
-(function (c) {
-    var walking = false;
-    try { walking = !!sessionStorage.getItem('wprc_walkthrough'); } catch (e) {}
-    var on = c.editor || walking || /[?&]review=/.test(location.search) || /(^|; )wprc_on=1/.test(document.cookie) || /^#wprc-\d+$/.test(location.hash);
-    if (!on) return;
-    window.wprcConfig = c;
-    var headers = { 'X-WPRC': '1' };
-    if (c.nonce) headers['X-WP-Nonce'] = c.nonce;
-    fetch(c.rest + '/boot?url=' + encodeURIComponent(location.pathname + location.search) + '&_=' + Date.now(), { credentials: 'same-origin', cache: 'no-store', headers: headers })
-        .then(function (r) { return r.json(); })
-        .then(function (boot) {
-            if (!boot.script) return;
-            window.wprcBoot = boot;
-            var s = document.createElement('script');
-            s.src = boot.script;
-            s.defer = true;
-            document.body.appendChild(s);
-        })
-        .catch(function (e) { console.warn('[wprc]', e); });
-})
+    private const GATE = <<<'JS'
+(function(c){var w;try{w=sessionStorage.getItem('wprc_walkthrough')}catch(e){}if(!(c.editor||w||/[?&]review=/.test(location.search)||/(^|; )wprc_on=1/.test(document.cookie)||/^#wprc-\d+$/.test(location.hash)))return;window.wprcConfig=c;var s=document.createElement('script');s.src=c.loader;document.body.appendChild(s)})
 JS;
 
     public const REVIEW_MODE_META = 'wprc_review_mode';
@@ -106,16 +85,20 @@ JS;
             return;
         }
 
-        $editor = self::reviewModeOn();
+        // Same-origin paths, and the nonce and editor flag only when set: this
+        // is on every page.
         $config = [
-            'rest' => esc_url_raw(rest_url(Rest::NAMESPACE)),
-            'nonce' => is_user_logged_in() ? wp_create_nonce('wp_rest') : '',
-            'editor' => $editor,
-            'user' => $editor ? wp_get_current_user()->display_name : '',
-            'screenshotLibrary' => self::screenshotLibraryUrl(),
+            'rest' => wp_make_link_relative(rest_url(Rest::NAMESPACE)),
+            'loader' => wp_make_link_relative(plugins_url('assets/loader.js', WP_REVIEW_COMMENTS_FILE).'?ver='.WP_REVIEW_COMMENTS_VERSION),
         ];
+        if (is_user_logged_in()) {
+            $config['nonce'] = wp_create_nonce('wp_rest');
+        }
+        if (self::reviewModeOn()) {
+            $config['editor'] = true;
+        }
         // Printed through WordPress so Content Security Policy setups add
         // their nonce; the scripts it loads inherit trust ('strict-dynamic').
-        wp_print_inline_script_tag(self::LOADER.'('.wp_json_encode($config).');', ['id' => 'wprc-loader']);
+        wp_print_inline_script_tag(self::GATE.'('.wp_json_encode($config, JSON_UNESCAPED_SLASHES).');', ['id' => 'wprc-loader']);
     }
 }

@@ -51,7 +51,7 @@ Then `composer require private/mcp-adapter:0.7.0` and `wp plugin activate mcp-ad
 ### Sites that lock down REST or use a CSP
 
 - **REST allowlists.** Guests reach `/wp-json/wprc/v1/…`. Sites that block the REST API for logged-out visitors (Genero Bedrock's `disable-rest-api` mu-plugin) need `wprc` added to the allowlist. The endpoints check the review session themselves, rate limit guests and keep status changes to editors.
-- **Content Security Policy.** The loader is printed with `wp_print_inline_script_tag()`, so nonce-based policies (spatie/laravel-csp) add their nonce, and with `'strict-dynamic'` the overlay and screenshot library it loads are allowed too. Without `'strict-dynamic'`, `script-src` needs `'self'`.
+- **Content Security Policy.** The gate is printed with `wp_print_inline_script_tag()`, so nonce-based policies (spatie/laravel-csp) add their nonce, and with `'strict-dynamic'` the loader, overlay and screenshot library it loads are allowed too. Without `'strict-dynamic'`, `script-src` needs `'self'`.
 
 ## Who can comment
 
@@ -62,7 +62,7 @@ Then `composer require private/mcp-adapter:0.7.0` and `wp plugin activate mcp-ad
 
 Opening a review link swaps the token for a signed, HttpOnly session cookie bound to the round, then removes the token from the address bar. Only a hash of the token is stored. Revoking or expiring the round ends every session made from it. A separate per-browser key (also HttpOnly) is what lets a guest edit their own comments.
 
-Pages stay cacheable. A small inline loader does nothing unless there is a review link, a guest session, a `#wprc-<id>` comment link, going through in progress, or a logged-in editor. It then asks the uncached `/wprc/v1/boot` endpoint for the overlay URL, the viewer and the page's threads in one request, so a page cached before a plugin update still gets the new overlay. All plugin REST responses are sent `no-store`.
+Pages stay cacheable. A small inline gate (about 400 bytes) does nothing unless there is a review link, a guest session, a `#wprc-<id>` comment link, going through in progress, or a logged-in editor. Only then does it load `assets/loader.js`, which asks the uncached `/wprc/v1/boot` endpoint for the overlay URL, the viewer and the page's threads in one request, so a page cached before a plugin update still gets the new overlay. All plugin REST responses are sent `no-store`.
 
 ## Where the data lives
 

@@ -151,6 +151,7 @@ class Rest implements Module
 
         return [
             'script' => Frontend::scriptUrl(),
+            'screenshotLibrary' => Frontend::screenshotLibraryUrl(),
             'me' => $me,
             // The server's key for this page, so the overlay compares URLs the same way.
             'page' => $url !== '' ? Store::normalizeUrl($url) : null,
