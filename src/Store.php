@@ -18,7 +18,7 @@ class Store implements Module
 
     public const ROUND = 'wprc_round';
 
-    public const STATUSES = ['open', 'in_progress', 'resolved', 'wontfix'];
+    public const STATUSES = ['open', 'in_progress', 'answered', 'resolved', 'wontfix'];
 
     /** Fired with the new comment's ID and whether it is a reply. */
     public const ACTION_CREATED = 'wp_review_comments_created';
@@ -233,6 +233,9 @@ class Store implements Module
         }
 
         if (! $parent) {
+            if ($scalar('question') !== '') {
+                self::setMeta($id, Questions::META, $scalar('question'));
+            }
             self::setMeta($id, '_wprc_status', in_array($data['status'] ?? '', self::STATUSES, true) ? $data['status'] : 'open');
             foreach (self::LOCATION_FIELDS as $field => $type) {
                 if (! isset($data[$field]) || ! is_scalar($data[$field])) {
@@ -252,10 +255,21 @@ class Store implements Module
             }
         }
         self::setMeta($parent ?: $id, '_wprc_activity', time());
+        if ($parent && $scalar('author_type') === 'guest') {
+            self::moveQuestion($parent, 'open', 'answered');
+        }
 
         do_action(self::ACTION_CREATED, $id, (bool) $parent);
 
         return $id;
+    }
+
+    /** A question is answered by a guest's reply, and open again when that is deleted. */
+    private static function moveQuestion(int $id, string $from, string $to): void
+    {
+        if (get_post_meta($id, Questions::META, true) && get_post_meta($id, '_wprc_status', true) === $from) {
+            self::setStatus($id, $to);
+        }
     }
 
     public static function updateText(int $id, string $text): true|WP_Error
@@ -291,6 +305,9 @@ class Store implements Module
 
         if (! wp_trash_post($id)) {
             return new WP_Error('wprc_delete_failed', __('Could not delete the comment.', 'wp-review-comments'), ['status' => 500]);
+        }
+        if ($post->post_parent && ! self::replies($post->post_parent)) {
+            self::moveQuestion($post->post_parent, 'answered', 'open');
         }
         // A deleted thread only stayed for its replies.
         if ($post->post_parent && get_post_meta($post->post_parent, '_wprc_deleted', true) && ! self::replies($post->post_parent)) {
@@ -580,6 +597,7 @@ class Store implements Module
             // Guests do not need each other's full user agent strings.
             unset($thread['user_agent']);
         }
+        $thread['question'] = (bool) get_post_meta($root->ID, Questions::META, true);
         $thread['device'] = self::device($thread['viewport']);
         $thread['screenshot'] = self::screenshotUrl($root->ID);
         $thread['link'] = home_url($thread['url'] ?: '/').'#wprc-'.$root->ID;

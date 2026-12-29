@@ -27,9 +27,9 @@ class Cli implements Module
      * ## OPTIONS
      *
      * [--status=<status>]
-     * : Comma-separated statuses (open, in_progress, resolved, wontfix), or all.
+     * : Comma-separated statuses (open, in_progress, answered, resolved, wontfix), or all.
      * ---
-     * default: open,in_progress
+     * default: open,in_progress,answered
      * ---
      *
      * [--page=<path>]
@@ -107,7 +107,7 @@ class Cli implements Module
      * ## OPTIONS
      *
      * <status>
-     * : open, in_progress, resolved or wontfix.
+     * : open, in_progress, answered, resolved or wontfix.
      *
      * <id>...
      * : Thread IDs.
