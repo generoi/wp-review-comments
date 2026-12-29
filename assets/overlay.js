@@ -880,13 +880,24 @@
     renderPins();
     const el = thread && findElementCached(thread);
     if (el) {
-      if (scroll) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (scroll) scrollToElement(el);
       placeHighlight(el);
       setTimeout(positionPins, 600);
     } else {
       highlight.hidden = true;
     }
     if (history.replaceState) history.replaceState(null, '', '#wprc-' + id);
+  }
+
+  // On a phone the panel covers the bottom of the screen: center above it.
+  function scrollToElement(el) {
+    if (!window.matchMedia('(max-width: 600px)').matches) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const room = panel.getBoundingClientRect().top;
+    window.scrollBy({ top: rect.top - Math.max(24, (room - rect.height) / 2), behavior: 'smooth' });
   }
 
   // --- composing -----------------------------------------------------------
@@ -1707,6 +1718,7 @@
 
       @media (max-width: 600px) {
         .panel { top: auto; left: 0; right: 0; width: auto; height: 70vh; border-left: 0; border-radius: 14px 14px 0 0; }
+        .panel:has(.reply-box) { height: 55vh; }
         .row { grid-template-columns: 1fr; }
         .reply-box textarea { font-size: 16px; min-height: 44px; }
         .reply-box { padding: 10px 16px; gap: 6px; }

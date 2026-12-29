@@ -17,14 +17,14 @@ Clients and the team pin comments on a WordPress site with the wp-review-comment
 - `device` and `viewport`: the screen size the comment was written at. A mobile comment usually needs a mobile-only fix.
 - `screenshot`: an image of what the reviewer saw, with the element outlined. Look at it when the text is vague.
 - `link`: opens the page scrolled to the comment.
-- `status`: `open`, `in_progress`, `resolved`, `wontfix`.
+- `status`: `open`, `in_progress`, `answered`, `resolved`, `wontfix`. `answered`: a guest has replied to a question written on the page (`question` is true), and the team has not acted on it yet.
 
 ## Workflows
 
 ### Summarise or prepare a walkthrough
 
 1. `review-comments-list-pages` for the overview.
-2. `review-comments-list-threads` (defaults to open and in progress).
+2. `review-comments-list-threads` (defaults to open, in progress and answered).
 3. Group by page, then by block. For each thread give: the number of the page it is on, author, device, a one-line restatement, and your read on it: **clear** (you know the fix), **unclear** (needs a question), **overlaps #n**, or **opinion** (needs a decision from the client).
 4. End with the questions to settle with the client, and the links in walkthrough order.
 
